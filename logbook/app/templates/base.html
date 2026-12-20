@@ -16,7 +16,7 @@
     .card { box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
     /* Fix for mobile menu background */
     .navbar-collapse { padding-bottom: 10px; }
-	.log-desc{
+    .log-desc {
     white-space: pre-wrap;     /* preserve user newlines */
     word-break: break-word;    /* prevent overflow on long words */
     }
@@ -29,7 +29,7 @@
     <a class="navbar-brand fw-bold" href="{{ url_for('index') }}">📓 Logbook</a>
     
     <!-- Mobile Hamburger Button -->
-    <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+    <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Menu">
       <span class="navbar-toggler-icon"></span>
     </button>
     
@@ -39,7 +39,9 @@
         <a class="nav-link py-2 py-lg-1" href="{{ url_for('index') }}">Entries</a>
         <a class="nav-link py-2 py-lg-1" href="{{ url_for('new_entry') }}">New Entry</a>
         <a class="nav-link py-2 py-lg-1" href="{{ url_for('search') }}">Search &amp; Report</a>
+        {% if can_manage_settings() %}
         <a class="nav-link py-2 py-lg-1" href="{{ url_for('settings') }}">Settings</a>
+        {% endif %}
         <a class="nav-link py-2 py-lg-1" href="{{ url_for('manual') }}">Manual</a>
       </div>
     </div>
@@ -52,7 +54,7 @@
       {% for cat, msg in messages %}
         <div class="alert alert-{{ cat }} alert-dismissible fade show shadow-sm">
           {{ msg }}
-          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
       {% endfor %}
     {% endif %}
@@ -64,5 +66,16 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
         integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI"
         crossorigin="anonymous"></script>
+<script>
+  // Forms that need confirmation carry the question in data-confirm. Keeping
+  // the text out of inline JavaScript means names with quotes cannot break or
+  // inject into the handler.
+  document.addEventListener('submit', function (event) {
+    var question = event.target.getAttribute('data-confirm');
+    if (question && !window.confirm(question)) {
+      event.preventDefault();
+    }
+  });
+</script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 name: "Logbook"
 description: "Incident and event logbook with tags, search and PDF reports"
-version: "1.2.2"
+version: "1.3.0"
 slug: "logbook"
 url: "https://github.com/pdelim73/ha-Logbook"
 init: false
@@ -19,5 +19,7 @@ ports_description:
 homeassistant_api: true
 map:
   - share:rw
-options: {}
-schema: {}
+options:
+  settings_admin_only: true
+schema:
+  settings_admin_only: bool

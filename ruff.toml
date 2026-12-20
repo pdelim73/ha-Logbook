@@ -1,0 +1,11 @@
+# Lint settings for the app, the tests and the release scripts (run in CI).
+line-length = 120
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "W", "B", "I"]
+# The app aligns related assignments and table definitions for readability.
+ignore = ["E221", "E241"]
+
+[lint.isort]
+known-first-party = ["app", "conftest"]

@@ -27,6 +27,7 @@ It is unrelated to Home Assistant's built-in **Logbook** panel, which is an auto
 |---|---|
 | Container base | `ghcr.io/home-assistant/base-python:3.13-alpine3.23` (multi-arch, s6 `/init` entrypoint) |
 | Web framework | Flask 3.1.3 on Werkzeug 3.1.9, Jinja2 templates |
+| WSGI server | Waitress 3.0.2 (pure Python, 8 threads) |
 | Database | SQLite through the standard library `sqlite3` |
 | PDF | ReportLab 4.5.1 |
 | HA API client | requests 2.34.2 |
@@ -36,8 +37,8 @@ It is unrelated to Home Assistant's built-in **Logbook** panel, which is an auto
 
 ```
 Browser ── HTTPS ──> Home Assistant ──> ingress proxy ──> [ Logbook container ]
- (HA login)          (authenticates)    adds X-Ingress-Path,    Flask on :8099
-                                         X-Remote-User-Name       │
+ (HA login)          (authenticates)    adds X-Ingress-Path,    Waitress + Flask on :8099
+                                         X-Remote-User-*          │
                                                                   ├─ /data/logbook/logbook.db   (persistent volume)
                                                                   ├─ /data/logbook/.secret_key
                                                                   ├─ /share/logbook/*.zip       (mapped HA share, read/write)
@@ -55,8 +56,11 @@ logbook/config.yaml        App manifest
 logbook/Dockerfile         Image build
 logbook/run.sh             Entrypoint script
 logbook/app/app.py         All application code
-logbook/app/templates/     Jinja2 templates (base, index, new/edit entry, search, settings, manual, macros)
+logbook/app/templates/     Jinja2 templates (base, index, entry_form, search, settings, manual, error, macros)
 logbook/app/requirements.txt
+logbook/translations/en.yaml  Label and description of the app option
+tests/                     pytest suite and test requirements (not part of the image)
+ruff.toml                  Lint settings
 ```
 
 ### Manifest (`logbook/config.yaml`)
@@ -71,7 +75,7 @@ logbook/app/requirements.txt
 | `homeassistant_api` | `true` | Injects `SUPERVISOR_TOKEN` so the app can read `person` entities |
 | `map` | `share:rw` | Destination of scheduled backups |
 | `init` | `false` | The base image already provides s6 as PID 1 |
-| `options` / `schema` | empty | No user-visible configuration |
+| `options` / `schema` | `settings_admin_only: true` / `bool` | Limits Settings to Home Assistant administrators (section 6). Read from `/data/options.json` at start |
 
 ## 3. Design decisions and rejected alternatives
 
@@ -93,7 +97,7 @@ SQLite in the app's `/data` volume. One writer at a time, a few hundred to a few
 
 ### 3.3 Web framework and server
 
-Flask with server-rendered Jinja2 pages and Bootstrap. No JavaScript build step, one Python file for the logic. The built-in Flask server is used (`app.run`). A WSGI server such as gunicorn was rejected for now: the load is a handful of occasional users, and one fewer dependency keeps the image small.
+Flask with server-rendered Jinja2 pages and Bootstrap. No JavaScript build step, one Python file for the logic. Up to 1.2.x the built-in development server (`app.run`) was used. From 1.3.0 the app is served by **Waitress**: a production WSGI server, pure Python (no compiler and no extra wheels per architecture), small, and runs in the same single process with a thread pool. gunicorn was not chosen because it forks worker processes, which is unnecessary for a handful of users and would multiply memory use.
 
 ### 3.4 Base image
 
@@ -101,7 +105,7 @@ A single explicit `FROM ghcr.io/home-assistant/base-python:<python>-alpine<versi
 
 ### 3.5 Tag governance
 
-Anyone can type a new tag, but it enters a `pending_tags` queue for review. It is attached to the entry immediately so the author sees it, and an administrator can later approve it, or reject it and optionally reassign every affected entry to another tag. This keeps the managed vocabulary clean without blocking people.
+Anyone can type a new tag, but it enters a `pending_tags` queue for review. It is attached to the entry immediately so the author sees it, and an administrator can later approve it, or reject it and optionally reassign every affected entry to another tag. This keeps the managed vocabulary clean without blocking people. Names are compared without regard to case, so a typed `Water` reuses an existing `water` tag instead of creating a near duplicate.
 
 ## 4. Coexistence with Home Assistant
 
@@ -132,10 +136,10 @@ Database: `/data/logbook/logbook.db`, created idempotently by `init_db()` at sta
 | Column | Type | Source | Null/empty handling |
 |---|---|---|---|
 | `id` | integer PK | autoincrement | |
-| `username` | text, NOT NULL | Form `username` (select of HA `person` friendly names, or free text). Pre-selected from the `X-Remote-User-Name` ingress header | Required, rejected server-side if empty after trimming |
-| `entry_datetime` | text, NOT NULL | Form `datetime-local`, stored as `YYYY-MM-DDTHH:MM` | Required. Displayed as `DD-MM-YYYY HH:MM`. Date filters compare strings, which sorts correctly in this format |
+| `username` | text, NOT NULL | Form `username` (select of HA `person` friendly names, or free text). Pre-selected from the `X-Remote-User-Display-Name` ingress header (the HA display name, which matches the person name), falling back to `X-Remote-User-Name` (the login name) | Required, rejected server-side if empty after trimming |
+| `entry_datetime` | text, NOT NULL | Form `datetime-local`, validated and stored as `YYYY-MM-DDTHH:MM` (seconds dropped) | Required. Displayed as `DD-MM-YYYY HH:MM`. Date filters compare strings, which sorts correctly in this format. Indexed |
 | `location`, `area`, `category`, `severity` | text | Form selects of lookup values | Empty string when "none" is chosen. Shown as an em dash. Stored as a copy of the name, not a foreign key |
-| `description` | text | Form textarea | Trimmed. Rendered with `white-space: pre-wrap` and HTML-escaped |
+| `description` | text | Form textarea | Required, trimmed. Rendered with `white-space: pre-wrap` and HTML-escaped |
 | `recurrent` | integer 0/1 | Checkbox | Absent means 0 |
 | `created_at` | text | `CURRENT_TIMESTAMP` (UTC) | |
 
@@ -143,7 +147,9 @@ Database: `/data/logbook/logbook.db`, created idempotently by `init_db()` at sta
 
 `(entry_id → log_entries.id ON DELETE CASCADE, tag_name TEXT, PRIMARY KEY (entry_id, tag_name))`. `tag_name` is deliberately **not** a foreign key: an entry may carry a pending tag, or a tag that was later removed from the managed list.
 
-`log_entries` is created before `log_entry_tags` so the reference points at an existing table.
+`log_entries` is created before `log_entry_tags` so the reference points at an existing table. `tag_name` is indexed for the tag filter.
+
+`init_db()` also runs after every restore, so a backup from an older version gains the tables and indexes it lacks.
 
 ### Files
 
@@ -152,23 +158,23 @@ Database: `/data/logbook/logbook.db`, created idempotently by `init_db()` at sta
 | `/data/logbook/logbook.db` | Database |
 | `/data/logbook/.secret_key` | 64 hex characters, generated on first start |
 | `/data/logbook/logbook.db.pre_restore` | Copy of the database taken just before a restore overwrites it |
-| `/share/logbook/logbook_backup_YYYYMMDD_HHMM.zip` | Scheduled backups, newest 30 kept |
+| `/share/logbook/logbook_backup_YYYYMMDD_HHMMSS.zip` | Scheduled backups, newest 30 kept (before 1.3.0 the name had no seconds) |
 
 ## 6. Security model
 
 **Authentication.** None in the app. The identity boundary is Home Assistant: ingress only forwards requests from authenticated HA sessions. When the optional direct port is enabled, that boundary is gone.
 
-**Authorisation.** None. Any user who can reach the app can do everything: edit and delete any entry, manage lookups and tags, download and restore backups. `panel_admin: false` widens the set of people who can reach it from administrators to all HA users, which is a deliberate trade-off.
+**Authorisation.** Two levels. Every user who can reach the app can create, edit, delete, search and export entries. With the option `settings_admin_only` (default on), Settings, the lookup and tag routes, tag review, backup download and restore require a Home Assistant administrator: the request must come through ingress with `system-admin` in the `X-Remote-User-Groups` header. The Supervisor sets that header itself and drops any copy sent by the client. Two cases keep full access, so that nobody is locked out: requests without `X-Ingress-Path` (the optional direct port and the internal network, which have no identity and are documented as unauthenticated), and ingress requests from a Supervisor too old to send the groups header. `panel_admin: false` widens the set of people who can open the panel from administrators to all HA users, which is a deliberate trade-off.
 
 **Session secret.** Flask signs its session cookie with a random key generated on first start and stored in `/data/logbook/.secret_key`. It is not part of database backups. Replacing it only invalidates open browser sessions.
 
-**CSRF.** A per-session random token is placed in every `POST` form and checked in a `before_request` hook, which answers `403` on mismatch. `backup_auto` is exempt because it is called by automations that have no browser session.
+**CSRF.** A per-session random token is placed in every `POST` form and checked (constant-time comparison) in a `before_request` hook, which answers `403` with a "Form expired" page on mismatch. `backup_auto` is exempt because it is called by automations that have no browser session.
 
 **Scheduled backup endpoint.** `POST /backup/auto` is unauthenticated by design and reachable by anything that can reach the app. Its only effect is writing a ZIP of the database under `/share/logbook/` and pruning old ones. It never returns the data.
 
-**Injection.** All values reach SQL as bound parameters. The only interpolated identifiers are table names checked against a fixed whitelist (`ALLOWED_TABLES`) and a fixed list of four filter columns. Output is HTML-escaped by Jinja2 autoescaping. The PDF builder escapes text before converting newlines for ReportLab's mini-markup.
+**Injection.** All values reach SQL as bound parameters. The only interpolated identifiers are table names checked against a fixed whitelist (`ALLOWED_TABLES`) and a fixed list of four filter columns. Output is HTML-escaped by Jinja2 autoescaping. User data is never placed inside JavaScript: confirmation questions are `data-confirm` attributes read by one shared submit handler in `base.html`. (Up to 1.2.x they were inline `onsubmit="confirm('…')"` handlers; HTML escaping does not protect that context, because the browser decodes `&#39;` back to a quote before running the script, so a crafted lookup or tag name could run script in the Home Assistant origin.) The PDF builder escapes text before converting newlines for ReportLab's mini-markup.
 
-**Uploads.** Restore accepts a `.zip` and extracts only the single member `logbook.db` to a fixed directory, so path traversal in member names is not possible. It does not validate that the file is a usable SQLite database.
+**Uploads.** Requests are limited to 256 MB. Restore accepts a `.zip`, reads only the member `logbook.db` (at most 1 GB uncompressed) into a fixed temporary file, so path traversal in member names is not possible, and refuses it unless SQLite's `PRAGMA integrity_check` returns `ok` and a `log_entries` table exists. Only then is the current database snapshotted and replaced.
 
 **Front-end supply chain.** Bootstrap CSS and JS are loaded from jsDelivr with `integrity` and `crossorigin` attributes. A changed file is refused by the browser.
 
@@ -184,41 +190,57 @@ Database: `/data/logbook/logbook.db`, created idempotently by `init_db()` at sta
 
 | Route | Methods | Purpose |
 |---|---|---|
-| `/` | GET | All entries (table on desktop, cards on mobile) |
+| `/` | GET | All entries, 50 per page (table on desktop, cards on mobile) |
 | `/new` | GET, POST | Create an entry |
 | `/entry/<id>/edit` | GET, POST | Edit an entry |
 | `/entry/<id>/delete` | POST | Delete an entry (tags cascade) |
-| `/search` | GET | Basic or advanced search |
-| `/report` | GET | PDF of the current search filters |
-| `/settings` | GET | Lookup lists, pending tags, backup and restore |
-| `/settings/add/<table>`, `/settings/delete/<table>/<id>` | POST | Maintain whitelisted lookup tables |
-| `/settings/pending-tags/approve/<id>`, `.../reject/<id>` | POST | Tag review |
-| `/backup` | GET | Download a ZIP containing `logbook.db` |
+| `/search` | GET | Basic or advanced search, 50 results per page |
+| `/report` | GET | PDF of every entry matching the current search filters |
+| `/settings` ¹ | GET | Lookup lists, pending tags, backup and restore |
+| `/settings/add/<table>`, `/settings/delete/<table>/<id>` ¹ | POST | Maintain whitelisted lookup tables |
+| `/settings/pending-tags/approve/<id>`, `.../reject/<id>` ¹ | POST | Tag review |
+| `/backup` ¹ | GET | Download a ZIP containing `logbook.db` |
 | `/backup/auto` | POST | Write a ZIP to `/share/logbook/`, keep newest 30 |
-| `/restore` | POST | Replace the database from an uploaded ZIP |
+| `/restore` ¹ | POST | Replace the database from an uploaded ZIP |
 | `/manual` | GET | In-app user manual |
+
+¹ Administrators only while `settings_admin_only` is on (section 6).
+
+Each request opens at most one SQLite connection (`get_db()`, stored on `flask.g`) and closes it in a `teardown_appcontext` handler, also when the request fails; an unfinished transaction is then rolled back.
 
 ### Workflows
 
-- **Tags on save.** Checked managed tags plus one optional free-text tag. A new name not in `tags` is inserted into `pending_tags` and attached. On edit, tags that are still pending have no checkbox, so they are read back first and re-attached so that saving does not silently drop them.
-- **Tag rejection.** Optionally copies all associations to a replacement tag with `INSERT OR IGNORE ... SELECT` (so entries that already have both do not collide), then removes the old tag everywhere.
-- **Search and report share one query builder.** The PDF always matches what the search page shows. Basic mode matches the description. Advanced mode matches six text columns and adds filters for location, area, category, severity, recurrence, date range and tag.
-- **Edit form and unknown authors.** The user drop-down is built from the current HA persons. If the entry's author is not in that list, that name is added and pre-selected so saving cannot reassign the entry to the first person in the list.
-- **Restore.** Copies the current database to `logbook.db.pre_restore`, then extracts the uploaded `logbook.db`.
-- **Scheduled backup.** Refuses to write unless `/share` is a real mount (`os.path.ismount`), so a missing mapping fails loudly rather than writing into the container's own filesystem.
+- **Tags on save.** The form shows a checkbox for every managed tag and for every other tag the entry already carries (pending, or deleted from the managed list), so the ticked boxes are the complete set; unticking removes a tag. Ticked names are accepted only if they are managed, pending or already on the entry. One optional free-text tag is lowercased, matched without regard to case against managed and pending tags, and otherwise inserted into `pending_tags`.
+- **Tag rejection.** Optionally copies all associations to a replacement tag with `INSERT OR IGNORE ... SELECT` (so entries that already have both do not collide), then removes the old tag everywhere. A replacement with the same name as the rejected tag keeps the associations. A replacement chosen from the list must exist.
+- **Search and report share one query builder.** The PDF always matches what the search page shows, but contains every match rather than one page. Paging runs `SELECT COUNT(*)` over the same query, then `LIMIT/OFFSET`, ordered by date and id so pages are stable. Basic mode matches the description. Advanced mode matches six text columns and adds filters for location, area, category, severity, recurrence, date range and tag.
+- **Edit form and values missing from a list.** The user drop-down is built from the current HA persons (fetched through the Supervisor and cached for 60 seconds). If the entry's author is not in that list, that name is added and pre-selected so saving cannot reassign the entry. The location, area, category and severity drop-downs do the same for values deleted from their lists. New and edit share one template (`entry_form.html`); a form with errors is shown again with the submitted values.
+- **Backups.** Both the download and the scheduled backup take the copy with SQLite's online backup API (`Connection.backup`), so a write at the same moment cannot produce an inconsistent file.
+- **Restore.** Validates the upload (section 6), snapshots the current database to `logbook.db.pre_restore`, atomically replaces `logbook.db`, then runs `init_db()`.
+- **Scheduled backup.** Refuses to write unless `/share` is a real mount (`os.path.ismount`), so a missing mapping fails loudly rather than writing into the container's own filesystem. The ZIP is written under a `.tmp` name and renamed when complete. Answers `404` when there is no database yet.
 
 ## 8. Build and deployment
 
 1. The Supervisor clones the repository, reads `repository.yaml`, and finds `logbook/config.yaml`.
 2. On install, it builds `logbook/Dockerfile` on the device: base image, `pip install -r requirements.txt`, copy of `app/` and `run.sh`.
-3. `run.sh` (shebang `with-contenv bashio`) creates `/data/logbook` and runs `python3 /app/app.py`.
-4. `app.py` loads or creates the secret key at import, then `init_db()` creates the schema, then Flask listens on `0.0.0.0:8099`.
+3. `run.sh` (shebang `with-contenv bashio`) creates `/data/logbook` and `exec`s `python3 /app/app.py`, so Python receives the stop signal directly.
+4. `app.py` reads `/data/options.json`, loads or creates the secret key at import, then `init_db()` creates the schema, then Waitress listens on `0.0.0.0:8099` and logs `Serving on http://0.0.0.0:8099`.
 
 No compiler is installed in the image: every pinned dependency has a prebuilt musl wheel for CPython 3.13 on both architectures (section 9).
 
-Releasing a change: edit, bump `version` in `logbook/config.yaml`, add the matching section to `logbook/CHANGELOG.md`, update the docs, commit and push to `main`. A GitHub Actions workflow (`.github/workflows/version.yml`) checks the version and changelog, then creates the tag and GitHub release. Home Assistant detects the new version on its next repository refresh. See [versioning.md](versioning.md).
+Releasing a change: edit, bump `version` in `logbook/config.yaml`, add the matching section to `logbook/CHANGELOG.md`, update the docs, commit and push to `main`. A GitHub Actions workflow (`.github/workflows/version.yml`) checks the version and changelog, lints the code with ruff, runs the test suite, and only when all pass creates the tag and GitHub release. Home Assistant detects the new version on its next repository refresh. See [versioning.md](versioning.md).
 
 ## 9. Verification performed
+
+Version 1.3.0 was verified with the automated suite in [`tests/`](../tests), which now runs in CI on every push and pull request:
+
+| Check (1.3.0) | Result |
+|---|---|
+| `pytest tests` (52 tests: every page, CSRF, entry create/edit/delete and validation, values deleted from lookup lists, author not in person list, display-name pre-selection with UTF-8, person cache, script injection through names with quotes, tag pending/untick/deleted/forged/case handling, approve and reject paths, admin-only Settings for admins, non-admins, the direct port and with the option off, search state, paging, PDF, backup download, restore round trip and refusal of bad files, restore of an old schema, scheduled backup) | 52/52 passed on Python 3.12 (Windows) |
+| `ruff check .` | No findings |
+| Waitress smoke test: `python app.py` with data paths redirected, then HTTP requests with and without an ingress prefix | Serves on port 8099, pages and links correct |
+| Docker image build and container start for 1.3.0 | **Not run** for this release (Docker was not available). The only image changes are the added pure-Python `waitress` wheel and `exec` in `run.sh` |
+
+The checks below were performed for 1.2.0 and still describe the packaging:
 
 | Check | Result |
 |---|---|
@@ -249,17 +271,15 @@ The functional test covers: page rendering, CSRF rejection without a token, look
 - The update flow after a version bump.
 - The mobile companion apps.
 
-The automated test script is a scratch harness and is not part of this repository.
+The 1.2.0 test script was a scratch harness; from 1.3.0 the tests are part of the repository.
 
 ## 10. Known limitations
 
-- **No roles.** Everyone with access has full rights. There is no ownership of entries and no audit trail of who edited what.
+- **Two roles only.** Every user can edit and delete every entry; only Settings is limited to administrators. There is no ownership of entries and no audit trail of who edited what.
 - **Direct port is unauthenticated.** If enabled, treat the network as the access control.
-- **Pre-selected user.** The ingress header carries the HA login name, while the drop-down lists person friendly names. When they differ, the login name appears as an extra option instead of matching the person.
-- **Flask development server.** Adequate for a few users, not hardened for heavy or hostile traffic.
-- **Hot backups.** Home Assistant's own backup copies the database file while the app may be running. The scheduled ZIP is a straight file copy as well, not a SQLite online backup. A write at exactly that moment could in theory produce an inconsistent copy.
-- **Restore trusts the uploaded database.** Only the member name is checked.
+- **Pre-selected user.** The display name is matched against person names. A person whose name differs from the user's display name is not pre-selected; the display name appears as an extra option instead.
+- **Hot backups.** Home Assistant's own backup copies the database file while the app may be running. A write at exactly that moment could in theory produce an inconsistent copy in the Home Assistant backup. The app's own downloads and scheduled ZIPs use SQLite's online backup and are not affected.
+- **Restore checks structure, not content.** A valid Logbook database from another installation is accepted as is.
 - **Free-text lookup snapshots.** Renaming a lookup value is not supported; it would need a migration of existing entries.
 - **Images are built on the device.** First install and every update take a few minutes on small hardware and need internet access.
 - **Bootstrap comes from a CDN.** The browser needs internet access for the UI to be styled.
-- **No automated tests in the repository.**

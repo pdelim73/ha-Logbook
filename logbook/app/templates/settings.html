@@ -26,7 +26,7 @@
             {{ item.name }}
             <form method="post"
                   action="{{ url_for('delete_table_item', table=tbl, item_id=item.id) }}"
-                  onsubmit="return confirm('Delete {{ item.name }}?')">
+                  data-confirm="Delete &quot;{{ item.name }}&quot;?">
               <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
               <button class="btn btn-sm btn-outline-danger">✕</button>
             </form>
@@ -55,7 +55,7 @@
           <li class="list-group-item d-flex justify-content-between align-items-center">
             <span class="badge bg-secondary">{{ item.name }}</span>
             <form method="post" action="{{ url_for('delete_table_item', table='tags', item_id=item.id) }}"
-                  onsubmit="return confirm('Delete {{ item.name }}?')">
+                  data-confirm="Delete tag &quot;{{ item.name }}&quot;? Entries that already use it keep it.">
               <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
               <button class="btn btn-sm btn-outline-danger">✕</button>
             </form>
@@ -110,7 +110,7 @@
   <div class="card-body">
     <div class="row g-4">
       <div class="alert alert-warning mt-3">
-        Uninstalling the Logbook add-on will delete the internal database file
+        Uninstalling the Logbook app will delete the internal database file
         (<code>/data/logbook/logbook.db</code>). Please create and download a
         backup before uninstalling!
       </div>
@@ -124,11 +124,12 @@
       <div class="col-md-6">
         <h6 class="fw-bold">Restore from Backup</h6>
         <p class="text-muted small">Upload a previously downloaded <code>.zip</code> backup. ⚠ This replaces your current database!</p>
-        <form method="post" action="{{ url_for('restore') }}" enctype="multipart/form-data">
+        <form method="post" action="{{ url_for('restore') }}" enctype="multipart/form-data"
+              data-confirm="This REPLACES the current database. Are you sure?">
           <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
           <div class="input-group shadow-sm">
             <input type="file" name="backup_file" class="form-control" accept=".zip" required>
-            <button class="btn btn-warning" onclick="return confirm('This REPLACES the current database. Are you sure?')">Restore</button>
+            <button class="btn btn-warning">Restore</button>
           </div>
         </form>
       </div>

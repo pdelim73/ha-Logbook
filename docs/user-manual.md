@@ -16,7 +16,7 @@ A Home Assistant app (add-on) for logging and tracking incidents and events.
 4. [Tags](#4-tags)
    - [Using managed tags](#41-using-managed-tags)
    - [Submitting a new tag](#42-submitting-a-new-tag)
-   - [Pending tags on edited entries](#43-pending-tags-on-edited-entries)
+   - [Tags on edited entries](#43-tags-on-edited-entries)
 5. [Search & Report](#5-search--report)
    - [Basic search](#51-basic-search)
    - [Advanced search](#52-advanced-search)
@@ -52,7 +52,7 @@ The top navigation bar is available on every page:
 | **Entries** | View all log entries |
 | **New Entry** | Create a new log entry |
 | **Search & Report** | Search entries and export PDF |
-| **Settings** | Manage lookup tables, tags, and backups |
+| **Settings** | Manage lookup tables, tags, and backups. Shown to Home Assistant administrators only, unless the app option is turned off (see [Section 6](#6-settings)) |
 | **Manual** | This page |
 
 On mobile the navigation collapses into a hamburger menu.
@@ -70,13 +70,15 @@ The **Entries** page lists all log entries sorted by date/time, newest first.
 
 Tags attached to an entry appear as grey badges below the description.
 
+The page shows 50 entries at a time. Use the page links below the list to see older entries.
+
 ### 3.2 Creating an Entry
 
 Click **New Entry** in the navigation bar. Fill in the form fields:
 
 | Field | Required | Description |
 |---|---|---|
-| **Username** | Yes | Pre-populated with the logged-in HA user's name when accessed via HA ingress. If accessed via a dashboard card (direct port), the field is blank and must be filled manually. If no HA persons are configured, a free-text input is shown instead of a dropdown. |
+| **User** | Yes | Pre-selected with your Home Assistant display name when you open the Logbook from the sidebar. It matches a person when the person has the same name. Through the direct port the field is not pre-filled. If no HA persons are configured, a free-text input is shown instead of a dropdown. |
 | **Date and Time** | Yes | Defaults to the current date and time. |
 | **Location** | No | Select from the configured locations list. |
 | **Area** | No | Select from the configured areas list. |
@@ -86,13 +88,13 @@ Click **New Entry** in the navigation bar. Fill in the form fields:
 | **Tags** | No | See [Section 4](#4-tags). |
 | **Recurrent event** | No | Check if this is a recurring issue. |
 
-Click **Save Entry** to save, or **Cancel** to go back.
+Click **Save Entry** to save, or **Cancel** to go back. If a required field is missing, the form is shown again with an explanation and everything you typed.
 
 ### 3.3 Editing an Entry
 
 On the Entries page or Search results, click **Edit ✏** on any row/card. All fields are pre-filled with the current values and can be changed. Click **Save Changes** when done.
 
-> Pending (unreviewed) tags assigned to the entry are automatically preserved when saving an edit, even though they do not appear as checkboxes.
+> A location, area, category or severity that has since been deleted from its list is kept, and shown as "(no longer in list)". Choose another value or "— None —" to change it.
 
 ### 3.4 Deleting an Entry
 
@@ -108,6 +110,7 @@ There are two kinds of tags:
 
 - **Managed tags** — approved by an admin. Appear as checkboxes in the entry form.
 - **Pending tags** — submitted by a user, awaiting admin review. Shown with a ⏳ indicator.
+- **Tags no longer in the list** — a managed tag that was deleted in Settings stays on the entries that use it. In the entry form it is shown as "(not in list)".
 
 ### 4.1 Using Managed Tags
 
@@ -120,11 +123,11 @@ Type a new tag name in the **New ✏** text field and save the entry. The tag is
 1. Immediately attached to the entry.
 2. Added to the **Pending Tags** queue in Settings for admin review.
 
-New tags are lowercased automatically.
+New tags are lowercased automatically. If the name matches an existing managed or pending tag, ignoring upper and lower case, that tag is used instead of creating a new one.
 
-### 4.3 Pending Tags on Edited Entries
+### 4.3 Tags on Edited Entries
 
-If an entry has a pending tag and you edit that entry, the pending tag is silently kept even though it has no checkbox. It will remain until an admin approves or rejects it.
+When you edit an entry, its pending tags (⏳) and tags that are no longer in the managed list ("not in list") are shown as ticked boxes next to the managed tags. Leave them ticked to keep them, or untick one to remove it from the entry.
 
 ---
 
@@ -132,7 +135,7 @@ If an entry has a pending tag and you edit that entry, the pending tag is silent
 
 ### 5.1 Basic Search
 
-Searches the **description** field only. Type a keyword and click **Search**. Results are displayed below in the same desktop/mobile layout as the Entries page.
+Searches the **description** field only. Type a keyword and click **Search**. Results are displayed below in the same desktop/mobile layout as the Entries page, 50 per page. Searching with an empty box lists every entry.
 
 ### 5.2 Advanced Search
 
@@ -146,15 +149,19 @@ Searches across **all text fields** and supports additional filters:
 | **Recurrent** | Filter by recurrent flag: All / Yes / No. |
 | **Tag** | Filter entries that have a specific tag attached. |
 
-Leave any filter blank to ignore it. Click **Advanced Search** to run.
+Leave any filter blank to ignore it. Click **Advanced Search** to run. The filters keep their values after the search; **Clear** resets them.
 
 ### 5.3 Exporting a PDF Report
 
-After running a search (basic or advanced), click **Download PDF for these results**. The PDF contains the same filters applied to the current search and includes all matching entries in a formatted table. The file is named `logbook_YYYYMMDD_HHMM.pdf`.
+After running a search (basic or advanced), click **Download PDF of all … result(s)**. The PDF uses the same filters as the search and contains every matching entry, not only the page on screen. It is A4 landscape, lists the filters used at the top, and has a column for tags. The file is named `logbook_YYYYMMDD_HHMM.pdf`.
 
 ---
 
 ## 6. Settings
+
+By default only Home Assistant **administrators** can open Settings, which includes tag review and backup and restore. Other users do not see the Settings link and get an "Administrators only" page if they open it directly. They can still use everything else.
+
+To give every user access, turn off the app option **Settings for administrators only** under **Settings → Apps → Logbook → Configuration** in Home Assistant, save, and restart the app. Through the optional direct port there is no Home Assistant user, so Settings is always available there.
 
 ### 6.1 Managing Lookup Tables
 
@@ -167,14 +174,16 @@ The Settings page provides editable lists for the four dropdown fields used in e
 
 For each list:
 
-- **Add:** Type a name in the input field and click **Add**.
+- **Add:** Type a name in the input field and click **Add**. A name that already exists, ignoring upper and lower case, is refused.
 - **Delete:** Click **✕** next to any item and confirm. Note that deleting a lookup value does not change existing entries that already use it — the value remains in those entries as stored text.
 
 ### 6.2 Managing Tags
 
 The **Tags** card works the same way as the lookup tables above. Tags added here become immediately available as checkboxes in the entry form.
 
-Deleting a managed tag does **not** automatically remove it from entries — those entries will continue to display the tag as a badge, but it will no longer appear as a checkbox option.
+Adding a tag that is waiting in the pending queue approves it.
+
+Deleting a managed tag does **not** remove it from entries. Those entries keep showing the tag as a badge, and their edit form shows it as "(not in list)" so it can be kept or removed. It is no longer offered to other entries.
 
 ### 6.3 Reviewing Pending Tags
 
@@ -204,13 +213,15 @@ In **Settings → Backup & Restore**, click **⬇ Download Backup**. A ZIP file 
 
 In **Settings → Backup & Restore**, click **Choose File**, select a previously downloaded `.zip` backup, then click **Restore**. A confirmation dialog will appear.
 
+The file is checked first: it must contain a `logbook.db` that is an intact Logbook database. Anything else is refused and the current database is left unchanged. Backups from older versions are accepted and upgraded.
+
 The current database is automatically copied to `logbook.db.pre_restore` before being overwritten, providing a one-level safety net.
 
 ### 7.3 Automated Backup
 
 The app exposes a `POST /backup/auto` HTTP endpoint that creates a timestamped backup ZIP in the **Home Assistant share folder** at `/share/logbook/`. This folder is accessible from the HA File editor, Samba or SSH apps.
 
-- Files are named `logbook_backup_YYYYMMDD_HHMM.zip`.
+- Files are named `logbook_backup_YYYYMMDD_HHMMSS.zip`.
 - The 30 most recent backups are kept automatically; older ones are deleted.
 - The endpoint accepts **POST only**. A GET request is answered with HTTP 405.
 
@@ -303,7 +314,7 @@ panel_iframe:
 
 ### Notes
 
-- The direct port has **no authentication**. Anyone on the network who can reach it has full access. It is plain HTTP.
+- The direct port has **no authentication**. Anyone on the network who can reach it has full access, Settings included. It is plain HTTP.
 - Through the direct port the **Username field is not pre-populated**; users must select or type their name.
 - In the author's testing, embedding the direct port in a Webpage card did not display in the iOS companion app. Use the sidebar panel on mobile.
 - All other functionality works identically on both paths.

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <div class="card border-warning">
+      <div class="card-header fw-bold">{{ title }}</div>
+      <div class="card-body">
+        <p class="mb-3">{{ message }}</p>
+        <a href="{{ url_for('index') }}" class="btn btn-outline-primary">Back to the entries</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

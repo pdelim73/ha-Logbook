@@ -4,7 +4,7 @@
 <div class="col-lg-9">
 
 <h1 class="mb-1">Logbook &mdash; User Manual</h1>
-<p class="text-muted mb-4">A Home Assistant add-on for logging and tracking incidents and events.</p>
+<p class="text-muted mb-4">A Home Assistant app (add-on) for logging and tracking incidents and events.</p>
 
 <hr>
 
@@ -27,7 +27,7 @@
         <ul>
           <li><a href="#41-using-managed-tags">Using managed tags</a></li>
           <li><a href="#42-submitting-a-new-tag">Submitting a new tag</a></li>
-          <li><a href="#43-pending-tags-on-edited-entries">Pending tags on edited entries</a></li>
+          <li><a href="#43-tags-on-edited-entries">Tags on edited entries</a></li>
         </ul>
       </li>
       <li><a href="#5-search-report">Search &amp; Report</a>
@@ -78,7 +78,7 @@
     <tr><td><strong>Entries</strong></td><td>View all log entries</td></tr>
     <tr><td><strong>New Entry</strong></td><td>Create a new log entry</td></tr>
     <tr><td><strong>Search &amp; Report</strong></td><td>Search entries and export PDF</td></tr>
-    <tr><td><strong>Settings</strong></td><td>Manage lookup tables, tags, and backups</td></tr>
+    <tr><td><strong>Settings</strong></td><td>Manage lookup tables, tags, and backups. Shown to Home Assistant administrators only, unless the app option is turned off (see <a href="#6-settings">Section 6</a>)</td></tr>
     <tr><td><strong>Manual</strong></td><td>This page</td></tr>
   </tbody>
 </table>
@@ -96,6 +96,7 @@
   <li><strong>Mobile:</strong> displayed as individual cards, one per entry.</li>
 </ul>
 <p>Tags attached to an entry appear as grey badges below the description.</p>
+<p>The page shows 50 entries at a time. Use the page links below the list to see older entries.</p>
 
 <h3 id="32-creating-an-entry" class="mt-3">3.2 Creating an Entry</h3>
 <p>Click <strong>New Entry</strong> in the navigation bar. Fill in the form fields:</p>
@@ -104,7 +105,7 @@
     <tr><th>Field</th><th>Required</th><th>Description</th></tr>
   </thead>
   <tbody>
-    <tr><td><strong>Username</strong></td><td>Yes</td><td>Pre-populated with the logged-in HA user's name when accessed via HA ingress. If accessed via a dashboard card (direct port), the field is blank and must be filled manually. If no HA persons are configured, a free-text input is shown instead of a dropdown.</td></tr>
+    <tr><td><strong>User</strong></td><td>Yes</td><td>Pre-selected with your Home Assistant display name when you open the Logbook from the sidebar. It matches a person when the person has the same name. Through the direct port the field is not pre-filled. If no HA persons are configured, a free-text input is shown instead of a dropdown.</td></tr>
     <tr><td><strong>Date and Time</strong></td><td>Yes</td><td>Defaults to the current date and time.</td></tr>
     <tr><td><strong>Location</strong></td><td>No</td><td>Select from the configured locations list.</td></tr>
     <tr><td><strong>Area</strong></td><td>No</td><td>Select from the configured areas list.</td></tr>
@@ -115,12 +116,12 @@
     <tr><td><strong>Recurrent event</strong></td><td>No</td><td>Check if this is a recurring issue.</td></tr>
   </tbody>
 </table>
-<p>Click <strong>Save Entry</strong> to save, or <strong>Cancel</strong> to go back.</p>
+<p>Click <strong>Save Entry</strong> to save, or <strong>Cancel</strong> to go back. If a required field is missing, the form is shown again with an explanation and everything you typed.</p>
 
 <h3 id="33-editing-an-entry" class="mt-3">3.3 Editing an Entry</h3>
 <p>On the Entries page or Search results, click <strong>Edit ✏</strong> on any row/card. All fields are pre-filled with the current values and can be changed. Click <strong>Save Changes</strong> when done.</p>
 <div class="alert alert-info">
-  Pending (unreviewed) tags assigned to the entry are automatically preserved when saving an edit, even though they do not appear as checkboxes.
+  A location, area, category or severity that has since been deleted from its list is kept, and shown as &ldquo;(no longer in list)&rdquo;. Choose another value or &ldquo;&mdash; None &mdash;&rdquo; to change it.
 </div>
 
 <h3 id="34-deleting-an-entry" class="mt-3">3.4 Deleting an Entry</h3>
@@ -135,6 +136,7 @@
 <ul>
   <li><strong>Managed tags</strong> &mdash; approved by an admin. Appear as checkboxes in the entry form.</li>
   <li><strong>Pending tags</strong> &mdash; submitted by a user, awaiting admin review. Shown with a ⏳ indicator.</li>
+  <li><strong>Tags no longer in the list</strong> &mdash; a managed tag that was deleted in Settings stays on the entries that use it. In the entry form it is shown as &ldquo;(not in list)&rdquo;.</li>
 </ul>
 
 <h3 id="41-using-managed-tags" class="mt-3">4.1 Using Managed Tags</h3>
@@ -146,10 +148,10 @@
   <li>Immediately attached to the entry.</li>
   <li>Added to the <strong>Pending Tags</strong> queue in Settings for admin review.</li>
 </ol>
-<p>New tags are lowercased automatically.</p>
+<p>New tags are lowercased automatically. If the name matches an existing managed or pending tag, ignoring upper and lower case, that tag is used instead of creating a new one.</p>
 
-<h3 id="43-pending-tags-on-edited-entries" class="mt-3">4.3 Pending Tags on Edited Entries</h3>
-<p>If an entry has a pending tag and you edit that entry, the pending tag is silently kept even though it has no checkbox. It will remain until an admin approves or rejects it.</p>
+<h3 id="43-tags-on-edited-entries" class="mt-3">4.3 Tags on Edited Entries</h3>
+<p>When you edit an entry, its pending tags (⏳) and tags that are no longer in the managed list (&ldquo;not in list&rdquo;) are shown as ticked boxes next to the managed tags. Leave them ticked to keep them, or untick one to remove it from the entry.</p>
 
 <hr>
 
@@ -157,7 +159,7 @@
 <h2 id="5-search-report" class="mt-4">5. Search &amp; Report</h2>
 
 <h3 id="51-basic-search" class="mt-3">5.1 Basic Search</h3>
-<p>Searches the <strong>description</strong> field only. Type a keyword and click <strong>Search</strong>. Results are displayed below in the same desktop/mobile layout as the Entries page.</p>
+<p>Searches the <strong>description</strong> field only. Type a keyword and click <strong>Search</strong>. Results are displayed below in the same desktop/mobile layout as the Entries page, 50 per page. Searching with an empty box lists every entry.</p>
 
 <h3 id="52-advanced-search" class="mt-3">5.2 Advanced Search</h3>
 <p>Searches across <strong>all text fields</strong> and supports additional filters:</p>
@@ -173,15 +175,17 @@
     <tr><td><strong>Tag</strong></td><td>Filter entries that have a specific tag attached.</td></tr>
   </tbody>
 </table>
-<p>Leave any filter blank to ignore it. Click <strong>Advanced Search</strong> to run.</p>
+<p>Leave any filter blank to ignore it. Click <strong>Advanced Search</strong> to run. The filters keep their values after the search; <strong>Clear</strong> resets them.</p>
 
 <h3 id="53-exporting-a-pdf-report" class="mt-3">5.3 Exporting a PDF Report</h3>
-<p>After running a search (basic or advanced), click <strong>Download PDF for these results</strong>. The PDF contains the same filters applied to the current search and includes all matching entries in a formatted table. The file is named <code>logbook_YYYYMMDD_HHMM.pdf</code>.</p>
+<p>After running a search (basic or advanced), click <strong>Download PDF of all &hellip; result(s)</strong>. The PDF uses the same filters as the search and contains every matching entry, not only the page on screen. It is A4 landscape, lists the filters used at the top, and has a column for tags. The file is named <code>logbook_YYYYMMDD_HHMM.pdf</code>.</p>
 
 <hr>
 
 <!-- 6. Settings -->
 <h2 id="6-settings" class="mt-4">6. Settings</h2>
+<p>By default only Home Assistant <strong>administrators</strong> can open Settings, which includes tag review and backup and restore. Other users do not see the Settings link and get an &ldquo;Administrators only&rdquo; page if they open it directly. They can still use everything else.</p>
+<p>To give every user access, turn off the app option <strong>Settings for administrators only</strong> under <strong>Settings &rarr; Apps &rarr; Logbook &rarr; Configuration</strong> in Home Assistant, save, and restart the app. Through the optional direct port there is no Home Assistant user, so Settings is always available there.</p>
 
 <h3 id="61-managing-lookup-tables" class="mt-3">6.1 Managing Lookup Tables</h3>
 <p>The Settings page provides editable lists for the four dropdown fields used in entries:</p>
@@ -193,13 +197,14 @@
 </ul>
 <p>For each list:</p>
 <ul>
-  <li><strong>Add:</strong> Type a name in the input field and click <strong>Add</strong>.</li>
+  <li><strong>Add:</strong> Type a name in the input field and click <strong>Add</strong>. A name that already exists, ignoring upper and lower case, is refused.</li>
   <li><strong>Delete:</strong> Click <strong>✕</strong> next to any item and confirm. Note that deleting a lookup value does not change existing entries that already use it &mdash; the value remains in those entries as stored text.</li>
 </ul>
 
 <h3 id="62-managing-tags" class="mt-3">6.2 Managing Tags</h3>
 <p>The <strong>Tags</strong> card works the same way as the lookup tables above. Tags added here become immediately available as checkboxes in the entry form.</p>
-<p>Deleting a managed tag does <strong>not</strong> automatically remove it from entries &mdash; those entries will continue to display the tag as a badge, but it will no longer appear as a checkbox option.</p>
+<p>Adding a tag that is waiting in the pending queue approves it.</p>
+<p>Deleting a managed tag does <strong>not</strong> remove it from entries. Those entries keep showing the tag as a badge, and their edit form shows it as &ldquo;(not in list)&rdquo; so it can be kept or removed. It is no longer offered to other entries.</p>
 
 <h3 id="63-reviewing-pending-tags" class="mt-3">6.3 Reviewing Pending Tags</h3>
 <p>The <strong>Pending Tags</strong> section (highlighted in yellow) lists all user-submitted tags awaiting review, with their submission date.</p>
@@ -230,12 +235,13 @@
 
 <h3 id="72-restoring-a-backup" class="mt-3">7.2 Restoring a Backup</h3>
 <p>In <strong>Settings &rarr; Backup &amp; Restore</strong>, click <strong>Choose File</strong>, select a previously downloaded <code>.zip</code> backup, then click <strong>Restore</strong>. A confirmation dialog will appear.</p>
+<p>The file is checked first: it must contain a <code>logbook.db</code> that is an intact Logbook database. Anything else is refused and the current database is left unchanged. Backups from older versions are accepted and upgraded.</p>
 <p>The current database is automatically copied to <code>logbook.db.pre_restore</code> before being overwritten, providing a one-level safety net.</p>
 
 <h3 id="73-automated-backup" class="mt-3">7.3 Automated Backup</h3>
 <p>The app exposes a <code>POST /backup/auto</code> HTTP endpoint that creates a timestamped backup ZIP in the <strong>Home Assistant share folder</strong> at <code>/share/logbook/</code>. This folder is accessible from the HA File editor, Samba or SSH apps.</p>
 <ul>
-  <li>Files are named <code>logbook_backup_YYYYMMDD_HHMM.zip</code>.</li>
+  <li>Files are named <code>logbook_backup_YYYYMMDD_HHMMSS.zip</code>.</li>
   <li>The 30 most recent backups are kept automatically; older ones are deleted.</li>
   <li>The endpoint accepts <strong>POST only</strong>. A GET request is answered with HTTP 405.</li>
 </ul>
@@ -315,7 +321,7 @@ mode: single</code></pre>
 
 <h3 class="mt-3">Notes</h3>
 <ul>
-  <li>The direct port has <strong>no authentication</strong>. Anyone on the network who can reach it has full access. It is plain HTTP.</li>
+  <li>The direct port has <strong>no authentication</strong>. Anyone on the network who can reach it has full access, Settings included. It is plain HTTP.</li>
   <li>Through the direct port the <strong>Username field is not pre-populated</strong>; users must select or type their name.</li>
   <li>In the author's testing, embedding the direct port in a Webpage card did not display in the iOS companion app. Use the sidebar panel on mobile.</li>
   <li>All other functionality works identically on both paths.</li>

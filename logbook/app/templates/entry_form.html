@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% from "macros.html" import tags_widget, lookup_select %}
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-lg-8">
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    {% if entry_id %}
+      <h4 class="mb-0">Edit Entry <small class="text-muted fs-6">#{{ entry_id }}</small></h4>
+      <a href="{{ url_for('index') }}" class="btn btn-sm btn-outline-secondary">← Back</a>
+    {% else %}
+      <h4 class="mb-0">New Log Entry</h4>
+    {% endif %}
+  </div>
+  <div class="card-body">
+    <form method="post"
+          action="{{ url_for('edit_entry', entry_id=entry_id) if entry_id else url_for('new_entry') }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <div class="row g-3">
+
+        <div class="col-md-6">
+          <label class="form-label fw-semibold" for="username">User *</label>
+          {% if ha_users %}
+            <select name="username" id="username" class="form-select" required>
+              <option value="">— Select user —</option>
+              {# A name that is not (or no longer) a HA person is kept as an option,
+                 so the entry is never silently reassigned to someone else. #}
+              {% if entry.username and entry.username not in ha_users %}
+                <option value="{{ entry.username }}" selected>{{ entry.username }}</option>
+              {% endif %}
+              {% for user in ha_users %}
+                <option value="{{ user }}" {% if user == entry.username %}selected{% endif %}>{{ user }}</option>
+              {% endfor %}
+            </select>
+          {% else %}
+            <input type="text" name="username" id="username" class="form-control" required
+                   value="{{ entry.username }}"
+                   placeholder="Enter username (no HA persons found)">
+            <div class="form-text text-warning">
+              ⚠ No HA persons found. Add people in HA → Settings → People,
+              or type a name manually.
+            </div>
+          {% endif %}
+        </div>
+
+        <div class="col-md-6">
+          <label class="form-label fw-semibold" for="entry_datetime">Date and Time *</label>
+          <input type="datetime-local" name="entry_datetime" id="entry_datetime"
+                 class="form-control" value="{{ (entry.entry_datetime or '')[:16] }}" required>
+        </div>
+
+        <div class="col-md-6">{{ lookup_select('location', 'Location', locations, entry.location) }}</div>
+        <div class="col-md-6">{{ lookup_select('area', 'Area', areas, entry.area) }}</div>
+        <div class="col-md-6">{{ lookup_select('category', 'Category', categories, entry.category) }}</div>
+        <div class="col-md-6">{{ lookup_select('severity', 'Severity', severities, entry.severity) }}</div>
+
+        <div class="col-12">
+          <label class="form-label fw-semibold" for="description">Description *</label>
+          <textarea name="description" id="description" class="form-control" rows="5"
+                    required placeholder="Describe the event in detail...">{{ entry.description or '' }}</textarea>
+        </div>
+
+        <div class="col-12">
+          <label class="form-label fw-semibold">Tags</label>
+          {{ tags_widget(tags, entry_tags, pending_names, new_tag) }}
+        </div>
+
+        <div class="col-12">
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox"
+                   name="recurrent" id="recurrent" {% if entry.recurrent %}checked{% endif %}>
+            <label class="form-check-label" for="recurrent">Recurrent event</label>
+          </div>
+        </div>
+
+        <div class="col-12 d-grid gap-2 d-md-flex mt-2">
+          <button type="submit" class="btn btn-primary py-2 py-md-1">
+            {{ 'Save Changes' if entry_id else 'Save Entry' }}
+          </button>
+          <a href="{{ url_for('index') }}" class="btn btn-outline-secondary py-2 py-md-1">Cancel</a>
+        </div>
+
+      </div>
+    </form>
+  </div>
+</div>
+</div>
+</div>
+{% endblock %}

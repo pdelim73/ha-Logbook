@@ -17,7 +17,7 @@ A Home Assistant app (add-on) for recording incidents, faults and recurring even
 | Backups | Manual ZIP download/restore in the UI, plus an optional scheduled backup to `/share/logbook/` |
 | Reports | PDF export of any search result |
 | Stack | Python 3.13, Flask, SQLite, ReportLab, Bootstrap 5 |
-| Configuration | None. There are no app options to set |
+| Configuration | One option: Settings for administrators only (on by default) |
 | License | [MIT](LICENSE) |
 
 ## Install
@@ -40,7 +40,7 @@ Full steps, including migrating from a locally installed copy: [docs/installatio
 
 ## Security note
 
-The app has no login of its own. Access control is whatever Home Assistant provides through ingress, and every user who can open the panel can create, edit and delete all entries and change settings. Do not publish the optional direct port (`8099`) beyond a network you trust. See [docs/technical-design.md](docs/technical-design.md#6-security-model).
+The app has no login of its own. Access control is whatever Home Assistant provides through ingress. Every user who can open the panel can create, edit and delete all entries; by default only Home Assistant administrators can change settings and download or restore backups. Do not publish the optional direct port (`8099`) beyond a network you trust. See [docs/technical-design.md](docs/technical-design.md#6-security-model).
 
 ## Repository layout
 
@@ -48,7 +48,8 @@ The app has no login of its own. Access control is whatever Home Assistant provi
 repository.yaml        Repository metadata read by Home Assistant
 logbook/               The app: config.yaml, Dockerfile, run.sh, app/ (Flask code and templates)
 docs/                  Documentation
-.github/               Version check and release workflow
+tests/                 Automated tests (pytest)
+.github/               Version check, tests, lint and release workflow
 ```
 
 ## License

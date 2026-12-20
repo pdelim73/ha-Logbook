@@ -1,0 +1,8 @@
+configuration:
+  settings_admin_only:
+    name: Settings for administrators only
+    description: >-
+      When on, only Home Assistant administrators can open Settings, review
+      pending tags and download or restore backups. Every user can still
+      create, edit, search and export entries. Turn off to give every user
+      access to Settings.

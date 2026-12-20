@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import entry_row, entry_card %}
+{% from "macros.html" import entry_row, entry_card, pagination %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h2 class="mb-0 fw-bold">Log Entries</h2>
@@ -31,6 +31,7 @@
     </table>
   </div>
 </div>
+<div class="d-none d-md-block">{{ pagination(pager) }}</div>
 
 <!-- 📱 MOBILE VIEW -->
 <div class="d-md-none mt-2">
@@ -41,5 +42,6 @@
       No entries yet. <a href="{{ url_for('new_entry') }}">Add the first one!</a>
     </div>
   {% endfor %}
+  {{ pagination(pager) }}
 </div>
 {% endblock %}

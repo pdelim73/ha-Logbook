@@ -60,18 +60,23 @@ The workflow [`.github/workflows/version.yml`](../.github/workflows/version.yml)
 | Changelog | The first `## X.Y.Z` heading differs from `version` |
 | Already released | The tag `vX.Y.Z` exists on a different commit (the version was not bumped), or the change is a pull request that reuses a released version |
 | Not newer | The version is lower than or equal to the highest released tag |
+| Lint (`test` job) | `ruff check .` reports a problem (settings in `ruff.toml`) |
+| Tests (`test` job) | A test in `tests/` fails |
 
-On a push to `main`, when the checks pass and the tag does not exist yet, a second job creates the tag and the release. The jobs use the built-in `GITHUB_TOKEN` with write access only in the release job. The one external action, `actions/checkout`, is pinned to a commit.
+On a push to `main`, when the `check` and `test` jobs pass and the tag does not exist yet, the `release` job creates the tag and the release. The jobs use the built-in `GITHUB_TOKEN` with write access only in the release job. The one external action, `actions/checkout`, is pinned to a commit.
 
-To run the check locally from the repository root:
+To run the checks locally from the repository root:
 
 ```bash
 python .github/scripts/versioning.py check
+python -m venv .venv && .venv/bin/pip install -r tests/requirements.txt
+.venv/bin/ruff check .
+.venv/bin/python -m pytest -q tests
 ```
 
 ### What a failure means
 
-A failed check on `main` does not undo the push; it is a signal to fix forward with a new commit that bumps the version. Pushes to `main` are not blocked by default. To make the check mandatory, enable branch protection on `main` under **Settings → Branches** and require the `check` status.
+A failed check on `main` does not undo the push; it is a signal to fix forward with a new commit that bumps the version. Pushes to `main` are not blocked by default. To make the check mandatory, enable branch protection on `main` under **Settings → Branches** and require the `check` and `test` statuses.
 
 ## Fixing a mistake
 

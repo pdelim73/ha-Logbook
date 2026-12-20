@@ -83,7 +83,8 @@ def check():
         for p in problems:
             print(f'  - {p}')
         return 1
-    state = 'already released at this commit' if parse(version) and version in release_tags() else 'new, will be released'
+    released = parse(version) and version in release_tags()
+    state = 'already released at this commit' if released else 'new, will be released'
     print(f'Version check OK: {version} ({state})')
     return 0
 

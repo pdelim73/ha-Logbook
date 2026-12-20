@@ -30,7 +30,7 @@ Home Assistant now calls add-ons "apps". This document uses "app" and means the 
 | Persons (recommended) | At least one `person` entity under **Settings → People**. It fills the user drop-down on the entry form. Without one the form shows a free-text user field |
 | `/share` folder | Present by default on Home Assistant OS and Supervised. Only needed for [scheduled backups](#6-scheduled-backups-optional) |
 
-There are no app options to configure.
+There is one app option, described in [section 4](#4-who-can-open-it).
 
 ## 2. Add the repository and install
 
@@ -45,7 +45,7 @@ Shortcut: the badge at the top of the [README](../README.md) opens the same dial
 ## 3. First start
 
 1. Select **Start**. Optionally enable **Start on boot** and **Show in sidebar**.
-2. Open the **Log** tab. A healthy start shows Flask listening on port 8099 and no traceback.
+2. Open the **Log** tab. A healthy start shows `Serving on http://0.0.0.0:8099` and no traceback.
 3. Open **Logbook** from the sidebar, or select **Open Web UI**.
 
 On the first start the app creates, inside its own persistent `/data` volume:
@@ -61,7 +61,11 @@ Next, open **Settings** inside the Logbook and add your Locations, Areas, Catego
 
 The app sets `panel_admin: false`, so the sidebar entry is available to **all Home Assistant users**, not only administrators. Each user can still hide sidebar items in their own profile.
 
-The Logbook has no roles. Every user who can open it can create, edit and delete any entry, change the lookup lists, and restore or download backups. If that is too permissive for some of your users, do not let them open it.
+Every user who can open it can create, edit and delete any entry, search, and export PDF reports.
+
+By default only Home Assistant **administrators** can open **Settings**: the lookup lists, tag review, and backup download and restore. Other users can create, edit, delete, search and export entries, and do not see the Settings link. This is the app option **Settings for administrators only** (`settings_admin_only`), on by default. To give every user access to Settings, turn it off under **Settings → Apps → Logbook → Configuration** and restart the app.
+
+Through the optional [direct port](#7-the-optional-direct-port) there is no Home Assistant user, so everyone who can reach it has full access, Settings included.
 
 ## 5. Migrating from a locally installed copy
 
@@ -123,7 +127,7 @@ Run the automation once and open its trace.
 | Response | Meaning |
 |---|---|
 | `Backup saved to /share/logbook/logbook_backup_....zip` | Success |
-| `No database found` (HTTP 204) | No entry has been saved yet |
+| `No database found` (HTTP 404) | The app has not created its database yet |
 | `Share folder not mounted ...` (HTTP 503) | The `/share` mapping is not active. Restart the app, or reinstall it if that does not help |
 | `Backup failed: ...` (HTTP 500) | A write error. The message says why |
 | `Action rest_command.logbook_backup not found` | The REST command is not loaded. Check `configuration.yaml` and restart or reload |
@@ -163,9 +167,10 @@ Read [logbook/CHANGELOG.md](../logbook/CHANGELOG.md) first. No GitHub release is
 | Logbook is not listed after adding the repository | Reload the page. Check **Settings → System → Logs → Supervisor** for a message about the repository. Confirm `repository.yaml` is in the repository root |
 | Install fails while building | The host needs internet access to `ghcr.io` and PyPI. Read the Supervisor log for the failing step. Check the host architecture is `aarch64` or `amd64` |
 | The app starts but the panel shows a blank page or error | Open the **Log** tab. Make sure the app has been restarted after an update |
+| A non-admin user does not see **Settings** | Expected: Settings is for administrators by default. See [section 4](#4-who-can-open-it) |
 | A non-admin user does not see the panel | They may have hidden it in their sidebar settings. Also check they are signed in with their own account |
-| Form actions return "403 Forbidden" | The page was open for a long time or the session cookie was cleared. Reload the page and retry |
-| User field is empty or shows the login name | The name comes from the HA ingress header and is matched against `person` friendly names. Add the person under **Settings → People**, or pick the name manually |
+| A form shows "Form expired" | The page was open across an app restart, or the session cookie was cleared. Reload the page and retry |
+| User field is empty or shows another name | Your Home Assistant display name (from the ingress header) is matched against `person` names. Give the person the same name as your user under **Settings → People**, or pick the name manually |
 | `rest_command.logbook_backup` not found | See [section 6.4](#64-test-it) |
 | HTTP 405 from `/backup/auto` | Change the REST command to `method: POST` |
 
